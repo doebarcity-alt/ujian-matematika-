@@ -1,1 +1,83 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aplikasi Ujian Matematika</title>
+<style>
+:root{--blue:#2457d6;--dark:#172033;--bg:#f3f6fc;--line:#dce3ef}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:var(--bg);color:var(--dark)}
+header{background:linear-gradient(120deg,#183b9b,#3975ef);color:white;padding:26px 18px;text-align:center}
+header h1{margin:0 0 8px;font-size:25px}header p{margin:0;opacity:.9}
+main{max-width:850px;margin:22px auto;padding:0 14px}
+.card{background:white;border:1px solid var(--line);border-radius:15px;padding:18px;margin:14px 0;box-shadow:0 4px 16px #14264a0c}
+h2{font-size:20px;margin:0 0 14px}.muted{color:#64718a;font-size:14px}
+button{border:0;border-radius:10px;padding:12px 16px;background:var(--blue);color:white;font-weight:700;font-size:15px;cursor:pointer}
+button.secondary{background:#e9eefb;color:#2348a7}button.danger{background:#b42318}
+input,textarea,select{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:9px;margin:6px 0 12px;font:inherit}
+label{font-weight:700;font-size:14px}.actions{display:flex;gap:9px;flex-wrap:wrap}
+.hidden{display:none!important}.question{padding:14px;border:1px solid var(--line);border-radius:11px;margin:12px 0}
+.option{display:block;padding:8px 0;font-weight:400}.option input{width:auto;margin:0 8px 0 0}
+.notice{background:#fff7df;border:1px solid #f0d68b;padding:12px;border-radius:10px;color:#694b00;font-size:14px}
+footer{text-align:center;color:#77839a;padding:25px;font-size:12px}
+</style>
+</head>
+<body>
+<header><h1>Ujian Matematika</h1><p>Platform latihan dan ujian</p></header>
+<main>
+<section id="home" class="card">
+<h2>Selamat datang!</h2><p class="muted">Silakan pilih mode untuk melanjutkan.</p>
+<div class="actions"><button onclick="show('teacherLogin')">Mode Guru</button><button class="secondary" onclick="show('student')">Mode Siswa</button></div>
+</section>
 
+<section id="teacherLogin" class="card hidden">
+<h2>Masuk Mode Guru</h2><p class="muted">Masukkan kata sandi guru yang dibuat di perangkat ini.</p>
+<label>Kata sandi guru</label><input id="teacherPass" type="password" placeholder="Buat/masukkan kata sandi">
+<div class="actions"><button onclick="teacherEnter()">Lanjut</button><button class="secondary" onclick="show('home')">Kembali</button></div>
+<p class="muted">Catatan: pengamanan ini hanya lokal di perangkat, belum memakai akun Firebase.</p>
+</section>
+
+<section id="teacher" class="card hidden">
+<h2>Panel Guru</h2>
+<div class="notice">Soal disimpan di browser/perangkat ini. Versi ini belum tersambung ke Firebase, jadi soal belum otomatis dibagikan ke HP siswa lain.</div>
+<label>Judul ujian</label><input id="examTitle" value="Ujian Matematika">
+<label>Durasi (menit)</label><input id="duration" type="number" min="1" value="60">
+<hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+<h2>Tambah / ubah soal</h2>
+<input id="qText" placeholder="Tulis pertanyaan">
+<label>Pilihan A</label><input id="a" placeholder="Jawaban A">
+<label>Pilihan B</label><input id="b" placeholder="Jawaban B">
+<label>Pilihan C</label><input id="c" placeholder="Jawaban C">
+<label>Pilihan D</label><input id="d" placeholder="Jawaban D">
+<label>Kunci jawaban</label><select id="key"><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select>
+<div class="actions"><button onclick="saveQuestion()">Simpan soal</button><button class="secondary" onclick="clearForm()">Kosongkan</button></div>
+<div id="questionList"></div>
+<div class="actions"><button class="secondary" onclick="exportData()">Unduh cadangan soal</button><button class="secondary" onclick="show('home')">Keluar</button></div>
+</section>
+
+<section id="student" class="card hidden">
+<h2 id="studentTitle">Ujian Matematika</h2><p class="muted">Masukkan nama sebelum mulai.</p>
+<label>Nama siswa</label><input id="studentName" placeholder="Nama lengkap">
+<div class="actions"><button onclick="startExam()">Mulai ujian</button><button class="secondary" onclick="show('home')">Kembali</button></div>
+<div id="examArea" class="hidden"></div>
+<div id="result" class="hidden"></div>
+</section>
+</main>
+<footer>Aplikasi Ujian Matematika · Simpan dan uji di perangkat sendiri terlebih dahulu</footer>
+<script>
+const $=id=>document.getElementById(id);
+let questions=JSON.parse(localStorage.getItem('mathQuestions')||'[]'),editing=-1,answers=[],timer=null,remaining=0;
+function show(id){['home','teacherLogin','teacher','student'].forEach(x=>$(x).classList.add('hidden'));$(id).classList.remove('hidden');if(id==='teacher')renderQuestions();if(id==='student'){$('studentTitle').textContent=localStorage.getItem('examTitle')||'Ujian Matematika';$('examArea').classList.add('hidden');$('result').classList.add('hidden')}}
+function teacherEnter(){let p=$('teacherPass').value;if(!p){alert('Isi kata sandi terlebih dahulu.');return}let saved=localStorage.getItem('teacherPass');if(!saved){localStorage.setItem('teacherPass',p);alert('Kata sandi guru dibuat di perangkat ini.')}else if(saved!==p){alert('Kata sandi salah.');return}show('teacher')}
+function saveQuestion(){let q=$('qText').value.trim(),opts=['a','b','c','d'].map(x=>$(x).value.trim()),key=+$('key').value;if(!q||opts.some(x=>!x)){alert('Lengkapi pertanyaan dan semua pilihan.');return}let item={q,opts,key};if(editing<0)questions.push(item);else questions[editing]=item;localStorage.setItem('mathQuestions',JSON.stringify(questions));localStorage.setItem('examTitle',$('examTitle').value);localStorage.setItem('examDuration',$('duration').value);clearForm();renderQuestions()}
+function clearForm(){editing=-1;['qText','a','b','c','d'].forEach(x=>$(x).value='');$('key').value='0'}
+function renderQuestions(){$('questionList').innerHTML='<h2>Daftar soal ('+questions.length+')</h2>'+questions.map((q,i)=>`<div class="question"><b>${i+1}. ${esc(q.q)}</b><p class="muted">${q.opts.map((o,j)=>String.fromCharCode(65+j)+'. '+esc(o)).join('<br>')}</p><div class="actions"><button class="secondary" onclick="editQ(${i})">Ubah</button><button class="danger" onclick="deleteQ(${i})">Hapus</button></div></div>`).join('')}
+function editQ(i){editing=i;let q=questions[i];$('qText').value=q.q;q.opts.forEach((v,j)=>$('abcd'[j]).value=v);$('key').value=q.key;window.scrollTo(0,0)}
+function deleteQ(i){if(confirm('Hapus soal ini?')){questions.splice(i,1);localStorage.setItem('mathQuestions',JSON.stringify(questions));renderQuestions()}}
+function startExam(){if(!questions.length){alert('Belum ada soal di perangkat ini.');return}if(!$('studentName').value.trim()){alert('Isi nama terlebih dahulu.');return}answers=Array(questions.length).fill(-1);$('examArea').classList.remove('hidden');$('result').classList.add('hidden');$('examArea').innerHTML='<p><b>Peserta:</b> '+esc($('studentName').value)+'</p>'+questions.map((q,i)=>`<div class="question"><b>${i+1}. ${esc(q.q)}</b>${q.opts.map((o,j)=>`<label class="option"><input type="radio" name="q${i}" value="${j}" onchange="answers[${i}]=${j}">${String.fromCharCode(65+j)}. ${esc(o)}</label>`).join('')}</div>`).join('')+'<button onclick="submitExam()">Selesaikan ujian</button>';remaining=(+(localStorage.getItem('examDuration')||60))*60;tick()}
+function tick(){clearInterval(timer);timer=setInterval(()=>{remaining--;if(remaining<=0){clearInterval(timer);submitExam()}},1000)}
+function submitExam(){clearInterval(timer);let score=0;questions.forEach((q,i)=>{if(answers[i]===q.key)score++});let val=Math.round(score/questions.length*100);$('examArea').classList.add('hidden');$('result').classList.remove('hidden');$('result').innerHTML=`<h2>Ujian selesai</h2><p>Nama: ${esc($('studentName').value)}</p><p>Jawaban benar: ${score} dari ${questions.length}</p><h2>Nilai: ${val}</h2><button class="secondary" onclick="show('home')">Kembali ke beranda</button>`}
+function exportData(){let blob=new Blob([JSON.stringify({title:$('examTitle').value,duration:$('duration').value,questions},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='cadangan-soal-matematika.json';a.click();URL.revokeObjectURL(a.href)}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+</script>
+</body></html>
