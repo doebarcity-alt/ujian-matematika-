@@ -1,22 +1,234 @@
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Aplikasi Ujian</title><style>
-*{box-sizing:border-box}body{font-family:system-ui,Arial;margin:0;background:#f4f6fb;color:#172033}main{max-width:850px;margin:22px auto;padding:16px}section,.panel{background:white;padding:18px;border-radius:14px;margin:12px 0;box-shadow:0 2px 10px #0001}h1{font-size:26px}h2{font-size:20px}input,textarea,button{font:inherit;padding:10px;border:1px solid #ccd2df;border-radius:8px;margin:5px 0;width:100%}button{background:#243c8f;color:white;border:0;cursor:pointer}button.secondary{background:#657084}button.danger{background:#b53342}.hidden{display:none}.row{display:flex;gap:8px}.row>*{flex:1}.q{border:1px solid #ddd;padding:12px;border-radius:10px;margin:8px 0}.small{font-size:13px;color:#586174}.warn{color:#b53342;font-weight:600}label{display:block;margin-top:8px}pre{white-space:pre-wrap;word-break:break-all}
-</style></head><body><main><h1>📚 Aplikasi Ujian</h1><p class="small">Pilih mode yang sesuai.</p><section id="home"><button onclick="show('teacherLogin')">Mode Guru</button><button class="secondary" onclick="show('student')">Mode Siswa</button></section>
-<section id="teacherLogin" class="hidden"><h2>Login Guru</h2><input id="email" type="email" placeholder="Email guru"><input id="password" type="password" placeholder="Password"><button onclick="loginTeacher()">Login</button><button class="secondary" onclick="show('home')">Kembali</button><p id="loginMsg"></p></section>
-<section id="teacher" class="hidden"><h2>Mode Guru</h2><button class="secondary" onclick="logout()">Logout</button><hr><h3>Buat / edit ujian</h3><input id="examTitle" placeholder="Judul ujian"><input id="examCode" placeholder="Kode ujian"><input id="duration" type="number" min="1" placeholder="Durasi (menit)"><textarea id="classList" placeholder="Daftar kelas, pisahkan dengan koma. Contoh: XII IPA 1, XII IPA 2, XII IPS 1"></textarea><textarea id="questionText" placeholder="Pertanyaan"></textarea><input id="optionA" placeholder="Pilihan A"><input id="optionB" placeholder="Pilihan B"><input id="optionC" placeholder="Pilihan C"><input id="optionD" placeholder="Pilihan D"><select id="correct"><option value="A">Jawaban benar: A</option><option value="B">Jawaban benar: B</option><option value="C">Jawaban benar: C</option><option value="D">Jawaban benar: D</option></select><button onclick="addQuestion()">Tambah soal ke daftar</button><div id="draftQuestions"></div><button onclick="saveExam()">Simpan / terbitkan ujian</button><hr><h3>Ujian tersimpan</h3><div id="examList"></div><h3>Hasil siswa</h3><div id="results"></div></section>
-<section id="student" class="hidden"><h2>Mode Siswa</h2><input id="studentName" placeholder="Nama siswa"><input id="studentCode" placeholder="Kode ujian" onblur="loadStudentClasses()"><select id="studentClass"><option value="">Pilih kelas (isi kode ujian dulu)</option></select><button onclick="startExam()">Mulai ujian</button><button class="secondary" onclick="show('home')">Kembali</button><p id="studentMsg"></p></section><section id="taking" class="hidden"><h2 id="takingTitle"></h2><p id="timer" class="warn"></p><p class="small" id="warningText"></p><div id="studentQuestions"></div><button onclick="submitExam()">Kumpulkan jawaban</button></section><p id="status" class="small"></p></main>
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aplikasi Ujian</title>
+<style>
+*{box-sizing:border-box}body{font-family:system-ui,Arial;margin:0;background:#f4f6fb;color:#172033}
+main{max-width:850px;margin:22px auto;padding:16px}section,.panel{background:white;padding:18px;border-radius:14px;margin:12px 0;box-shadow:0 2px 10px #0001}
+h1{font-size:26px}h2{font-size:20px}input,textarea,button,select{font:inherit;padding:10px;border:1px solid #ccd2df;border-radius:8px;margin:5px 0;width:100%}
+button{background:#243c8f;color:white;border:0;cursor:pointer}button.secondary{background:#657084}button.danger{background:#b53342}
+.hidden{display:none}.q{border:1px solid #ddd;padding:12px;border-radius:10px;margin:8px 0}.small{font-size:13px;color:#586174}.warn{color:#b53342;font-weight:600}
+label{display:block;margin-top:8px}hr{border:0;border-top:1px solid #e5e8ef;margin:18px 0}.actions{display:flex;gap:8px;flex-wrap:wrap}.actions button{flex:1;min-width:110px}
+</style>
+</head>
+<body>
+<main>
+<h1>📚 Aplikasi Ujian</h1><p class="small">Pilih mode yang sesuai.</p>
+<section id="home"><button id="goTeacher">Mode Guru</button><button class="secondary" id="goStudent">Mode Siswa</button></section>
+
+<section id="teacherLogin" class="hidden">
+<h2>Login Guru</h2><input id="email" type="email" placeholder="Email guru" autocomplete="username">
+<input id="password" type="password" placeholder="Password" autocomplete="current-password">
+<button id="loginBtn">Login</button><button class="secondary backHome">Kembali</button><p id="loginMsg"></p>
+</section>
+
+<section id="teacher" class="hidden">
+<h2>Mode Guru</h2><button class="secondary" id="logoutBtn">Logout</button><hr>
+<h3>Buat / edit ujian</h3>
+<input id="examTitle" placeholder="Judul ujian"><input id="examCode" placeholder="Kode ujian">
+<input id="duration" type="number" min="1" placeholder="Durasi (menit)">
+<textarea id="classList" placeholder="Daftar kelas, pisahkan dengan koma. Contoh: XII IPA 1, XII IPA 2"></textarea>
+<textarea id="questionText" placeholder="Pertanyaan"></textarea>
+<input id="optionA" placeholder="Pilihan A"><input id="optionB" placeholder="Pilihan B">
+<input id="optionC" placeholder="Pilihan C"><input id="optionD" placeholder="Pilihan D">
+<select id="correct"><option value="A">Jawaban benar: A</option><option value="B">Jawaban benar: B</option><option value="C">Jawaban benar: C</option><option value="D">Jawaban benar: D</option></select>
+<button id="addQuestionBtn">Tambah soal ke daftar</button><div id="draftQuestions"></div>
+<button id="saveExamBtn">Simpan / terbitkan ujian</button>
+<hr><h3>Ujian tersimpan</h3><div id="examList"></div><h3>Hasil siswa</h3><div id="results"></div>
+</section>
+
+<section id="student" class="hidden">
+<h2>Mode Siswa</h2><input id="studentName" placeholder="Nama siswa">
+<input id="studentCode" placeholder="Kode ujian">
+<select id="studentClass"><option value="">Isi kode ujian dulu</option></select>
+<button id="startExamBtn">Mulai ujian</button><button class="secondary backHome">Kembali</button><p id="studentMsg"></p>
+</section>
+
+<section id="taking" class="hidden">
+<h2 id="takingTitle"></h2><p id="timer" class="warn"></p><p class="small" id="warningText"></p>
+<div id="studentQuestions"></div><button id="submitExamBtn">Kumpulkan jawaban</button>
+</section>
+<p id="status" class="small"></p>
+</main>
+
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {getAuth,signInWithEmailAndPassword,signOut,signInAnonymously,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import {getFirestore,collection,doc,setDoc,getDoc,getDocs,addDoc,query,where,orderBy} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-const firebaseConfig={apiKey:"AIzaSyDDaxxuhJt6x0PazQNtxRcYMp--4x_kd1Q",authDomain:"ujian-matematika-98458.firebaseapp.com",projectId:"ujian-matematika-98458",storageBucket:"ujian-matematika-98458.firebasestorage.app",messagingSenderId:"745214081932",appId:"1:745214081932:web:169c136243a5e9cd80b4a9",measurementId:"G-5CLJ52YFDQ"};
-const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);let drafts=[],currentExam=null,studentAnswers={},warnings=0,timerInterval=null,examStart=0,editId=null;
-window.show=(id)=>{document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));document.getElementById(id).classList.remove('hidden')};window.loginTeacher=async()=>{try{await signInWithEmailAndPassword(auth,email.value,password.value);show('teacher');await loadExams()}catch(e){loginMsg.textContent='Login gagal: '+e.message}};
-window.logout=async()=>{await signOut(auth);show('home')};window.addQuestion=()=>{if(!questionText.value.trim()||![optionA.value,optionB.value,optionC.value,optionD.value].every(x=>x.trim()))return alert('Isi pertanyaan dan semua pilihan.');drafts.push({question:questionText.value,options:{A:optionA.value,B:optionB.value,C:optionC.value,D:optionD.value},correct:correct.value});questionText.value=optionA.value=optionB.value=optionC.value=optionD.value='';renderDrafts()};function renderDrafts(){draftQuestions.innerHTML=drafts.map((q,i)=>`<div class="q"><b>${i+1}. ${esc(q.question)}</b><p>${Object.entries(q.options).map(([k,v])=>k+'. '+esc(v)).join('<br>')}</p><button class="danger" onclick="removeDraft(${i})">Hapus</button></div>`).join('')};window.removeDraft=i=>{drafts.splice(i,1);renderDrafts()};
-window.saveExam=async()=>{if(!examTitle.value||!examCode.value||!duration.value||drafts.length===0)return alert('Isi judul, kode, durasi, dan minimal satu soal.');try{const id=editId||doc(collection(db,'exams')).id;await setDoc(doc(db,'exams',id),{title:examTitle.value,code:examCode.value,duration:Number(duration.value),classes:classList.value.split(',').map(v=>v.trim()).filter(Boolean),questions:drafts,owner:auth.currentUser.uid,updatedAt:Date.now()});alert('Ujian tersimpan!');editId=null;drafts=[];examTitle.value=examCode.value=duration.value=classList.value='';renderDrafts();await loadExams()}catch(e){alert('Gagal simpan: '+e.message)}};
-async function loadExams(){try{const snap=await getDocs(query(collection(db,'exams'),where('owner','==',auth.currentUser.uid)));examList.innerHTML='';for(const d of snap.docs){let x=d.data();examList.innerHTML+=`<div class="q"><b>${esc(x.title)}</b><p>Kode: ${esc(x.code)} | ${x.duration} menit | ${x.questions?.length||0} soal</p><button class="secondary" onclick="editExam('${d.id}')">Edit</button><button class="danger" onclick="deleteExam('${d.id}')">Hapus</button><button onclick="viewResults('${d.id}')">Lihat hasil</button></div>`}}catch(e){status.textContent='Error: '+e.message}}
-window.editExam=async id=>{let d=await getDoc(doc(db,'exams',id));if(!d.exists())return;let x=d.data();editId=id;examTitle.value=x.title;examCode.value=x.code;duration.value=x.duration;classList.value=(x.classes||[]).join(', ');drafts=x.questions||[];renderDrafts();window.scrollTo(0,0)};window.deleteExam=async id=>{if(confirm('Hapus ujian ini?')){await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js').then(({deleteDoc})=>deleteDoc(doc(db,'exams',id)));await loadExams()}};window.viewResults=async id=>{const snap=await getDocs(query(collection(db,'results'),where('examId','==',id)));results.innerHTML=snap.docs.map(d=>{let r=d.data();return `<div class="q">${esc(r.name)} (${esc(r.class||'Kelas belum dicatat')}) — ${r.score}/${r.total} (${r.warnings||0} peringatan)<br><span class="small">${new Date(r.submittedAt).toLocaleString()}</span></div>`}).join('')||'Belum ada hasil'};
-window.loadStudentClasses=async()=>{let cd=studentCode.value.trim();studentClass.innerHTML='<option value="">Memuat kelas...</option>';if(!cd){studentClass.innerHTML='<option value="">Isi kode ujian dulu</option>';return}try{if(!auth.currentUser||!auth.currentUser.isAnonymous)await signInAnonymously(auth);let snap=await getDocs(query(collection(db,'exams'),where('code','==',cd)));if(snap.empty){studentClass.innerHTML='<option value="">Kode ujian tidak ditemukan</option>';return}let classes=snap.docs[0].data().classes||[];studentClass.innerHTML=classes.length?'<option value="">Pilih kelas</option>'+classes.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join(''):'<option value="">Guru belum menambahkan kelas</option>'}catch(e){studentClass.innerHTML='<option value="">Gagal memuat kelas</option>';studentMsg.textContent=e.message}};
-window.startExam=async()=>{let nm=studentName.value.trim(),cd=studentCode.value.trim(),cl=studentClass.value;if(!nm||!cd||!cl)return studentMsg.textContent='Isi nama, kode ujian, dan pilih kelas.';try{if(!auth.currentUser||!auth.currentUser.isAnonymous)await signInAnonymously(auth);let snap=await getDocs(query(collection(db,'exams'),where('code','==',cd)));if(snap.empty){studentMsg.textContent='Kode ujian tidak ditemukan.';return}currentExam=snap.docs[0];let data=currentExam.data();studentAnswers={};warnings=0;examStart=Date.now();takingTitle.textContent=data.title;studentQuestions.innerHTML=data.questions.map((q,i)=>`<div class="q"><b>${i+1}. ${esc(q.question)}</b>${Object.entries(q.options).map(([k,v])=>`<label><input style="width:auto" type="radio" name="q${i}" value="${k}"> ${k}. ${esc(v)}</label>`).join('')}</div>`).join('');warningText.textContent='Peringatan pindah tab: 0';show('taking');let end=Date.now()+data.duration*60000;clearInterval(timerInterval);timerInterval=setInterval(()=>{let left=Math.max(0,end-Date.now());timer.textContent=Math.floor(left/60000)+' menit '+Math.floor(left%60000/1000)+' detik';if(left===0)submitExam()},1000)}catch(e){studentMsg.textContent='Gagal memulai: '+e.message}};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden||!currentExam||document.getElementById('taking').classList.contains('hidden'))return;warnings++;warningText.textContent='Peringatan pindah tab: '+warnings;alert('Peringatan: jangan keluar dari halaman ujian. ('+warnings+')')});
-window.submitExam=async()=>{if(!currentExam)return;if(!confirm('Kumpulkan ujian sekarang?'))return;clearInterval(timerInterval);let x=currentExam.data(),score=0,total=x.questions.length;let answers=x.questions.map((q,i)=>{let el=document.querySelector(`input[name=q${i}]:checked`);let ans=el?.value||'';if(ans===q.correct)score++;return ans});try{await addDoc(collection(db,'results'),{examId:currentExam.id,name:studentName.value.trim(),class:studentClass.value,answers,score,total,warnings,submittedAt:Date.now()});alert(`Ujian dikumpulkan. Nilai: ${score}/${total}`);currentExam=null;show('home')}catch(e){alert('Gagal mengirim: '+e.message)}};function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}onAuthStateChanged(auth,u=>{if(u&&!u.isAnonymous){show('teacher');loadExams()}});
-</script></body></html>
+import {getFirestore,collection,doc,setDoc,getDoc,getDocs,addDoc,deleteDoc,query,where} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+const firebaseConfig={
+ apiKey:"AIzaSyDDaxxuhJt6x0PazQNtxRcYMp--4x_kd1Q",
+ authDomain:"ujian-matematika-98458.firebaseapp.com",
+ projectId:"ujian-matematika-98458",
+ storageBucket:"ujian-matematika-98458.firebasestorage.app",
+ messagingSenderId:"745214081932",
+ appId:"1:745214081932:web:169c136243a5e9cd80b4a9",
+ measurementId:"G-5CLJ52YFDQ"
+};
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
+const $=id=>document.getElementById(id);
+let drafts=[],currentExam=null,warnings=0,timerInterval=null,editId=null,submitting=false;
+
+function show(id){document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));$(id).classList.remove('hidden');}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function renderDrafts(){
+ $('draftQuestions').innerHTML=drafts.map((q,i)=>`<div class="q"><b>${i+1}. ${esc(q.question)}</b><p>${Object.entries(q.options).map(([k,v])=>k+'. '+esc(v)).join('<br>')}</p><button class="danger" data-remove="${i}">Hapus soal</button></div>`).join('');
+}
+$('draftQuestions').addEventListener('click',e=>{
+ const b=e.target.closest('[data-remove]');if(!b)return;
+ drafts.splice(Number(b.dataset.remove),1);renderDrafts();
+});
+$('goTeacher').onclick=()=>show('teacherLogin');
+$('goStudent').onclick=()=>show('student');
+document.querySelectorAll('.backHome').forEach(b=>b.onclick=()=>show('home'));
+
+$('loginBtn').onclick=async()=>{
+ $('loginMsg').textContent='Memproses login...';
+ try{await signInWithEmailAndPassword(auth,$('email').value.trim(),$('password').value);show('teacher');await loadExams();}
+ catch(e){$('loginMsg').textContent='Login gagal: '+e.message;}
+};
+$('logoutBtn').onclick=async()=>{clearInterval(timerInterval);await signOut(auth);show('home');};
+$('addQuestionBtn').onclick=()=>{
+ const question=$('questionText').value.trim();
+ const options={A:$('optionA').value.trim(),B:$('optionB').value.trim(),C:$('optionC').value.trim(),D:$('optionD').value.trim()};
+ if(!question||Object.values(options).some(v=>!v))return alert('Isi pertanyaan dan semua pilihan.');
+ drafts.push({question,options,correct:$('correct').value});
+ ['questionText','optionA','optionB','optionC','optionD'].forEach(id=>$(id).value='');renderDrafts();
+};
+
+$('saveExamBtn').onclick=async()=>{
+ const title=$('examTitle').value.trim(),code=$('examCode').value.trim(),duration=Number($('duration').value);
+ if(!title||!code||!Number.isFinite(duration)||duration<1||drafts.length===0)return alert('Isi judul, kode, durasi minimal 1 menit, dan minimal satu soal.');
+ if(!auth.currentUser||auth.currentUser.isAnonymous)return alert('Silakan login sebagai guru terlebih dahulu.');
+ try{
+  const id=editId||doc(collection(db,'exams')).id,owner=auth.currentUser.uid;
+  const publicQuestions=drafts.map(({question,options})=>({question,options}));
+  const answers=drafts.map(q=>q.correct);
+  await setDoc(doc(db,'exams',id),{
+   title,code,duration,classes:$('classList').value.split(',').map(v=>v.trim()).filter(Boolean),
+   questions:publicQuestions,owner,secure:true,updatedAt:Date.now()
+  });
+  await setDoc(doc(db,'answerKeys',id),{answers,owner,examId:id,updatedAt:Date.now()});
+  alert('Ujian berhasil disimpan.');
+  editId=null;drafts=[];renderDrafts();
+  ['examTitle','examCode','duration','classList'].forEach(k=>$(k).value='');
+  await loadExams();
+ }catch(e){alert('Gagal menyimpan: '+e.message);}
+};
+
+async function loadExams(){
+ if(!auth.currentUser||auth.currentUser.isAnonymous)return;
+ try{
+  const snap=await getDocs(query(collection(db,'exams'),where('owner','==',auth.currentUser.uid)));
+  $('examList').innerHTML='';
+  snap.forEach(d=>{
+   const x=d.data(),el=document.createElement('div');el.className='q';
+   el.innerHTML=`<b>${esc(x.title)}</b><p>Kode: ${esc(x.code)} | ${Number(x.duration)||0} menit | ${x.questions?.length||0} soal</p>
+   <div class="actions"><button class="secondary" data-edit="${d.id}">Edit</button><button class="danger" data-delete="${d.id}">Hapus</button><button data-results="${d.id}">Lihat hasil</button></div>`;
+   $('examList').appendChild(el);
+  });
+  if(snap.empty)$('examList').textContent='Belum ada ujian.';
+ }catch(e){$('status').textContent='Gagal memuat ujian: '+e.message;}
+}
+$('examList').addEventListener('click',async e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.edit)await editExam(b.dataset.edit);
+ if(b.dataset.delete)await deleteExam(b.dataset.delete);
+ if(b.dataset.results)await viewResults(b.dataset.results);
+});
+async function editExam(id){
+ try{
+  const [examSnap,keySnap]=await Promise.all([getDoc(doc(db,'exams',id)),getDoc(doc(db,'answerKeys',id))]);
+  if(!examSnap.exists()||!keySnap.exists())return alert('Data ujian atau kunci jawaban tidak ditemukan.');
+  const x=examSnap.data(),key=keySnap.data();
+  if(x.owner!==auth.currentUser.uid||key.owner!==auth.currentUser.uid)return alert('Akses ditolak.');
+  editId=id;$('examTitle').value=x.title||'';$('examCode').value=x.code||'';$('duration').value=x.duration||'';
+  $('classList').value=(x.classes||[]).join(', ');
+  drafts=(x.questions||[]).map((q,i)=>({...q,correct:key.answers?.[i]||'A'}));
+  renderDrafts();window.scrollTo(0,0);
+ }catch(e){alert('Gagal membuka ujian: '+e.message);}
+}
+async function deleteExam(id){
+ if(!confirm('Hapus ujian ini beserta kunci jawabannya?'))return;
+ try{await deleteDoc(doc(db,'exams',id));await deleteDoc(doc(db,'answerKeys',id));await loadExams();}
+ catch(e){alert('Gagal menghapus: '+e.message);}
+}
+async function viewResults(id){
+ try{
+  const keySnap=await getDoc(doc(db,'answerKeys',id));
+  if(!keySnap.exists()||keySnap.data().owner!==auth.currentUser.uid)return alert('Kunci jawaban tidak ditemukan atau akses ditolak.');
+  const keys=keySnap.data().answers||[];
+  const snap=await getDocs(query(collection(db,'results'),where('examId','==',id)));
+  $('results').innerHTML='';
+  if(snap.empty){$('results').textContent='Belum ada hasil.';return;}
+  snap.forEach(d=>{
+   const r=d.data(),answers=Array.isArray(r.answers)?r.answers:[],score=keys.reduce((n,k,i)=>n+(answers[i]===k?1:0),0);
+   const el=document.createElement('div');el.className='q';
+   el.textContent=`${r.name||'Tanpa nama'} (${r.class||'Kelas tidak dicatat'}) — Nilai ${score}/${keys.length} — ${r.warnings||0} peringatan`;
+   $('results').appendChild(el);
+  });
+ }catch(e){$('results').textContent='Gagal memuat hasil: '+e.message;}
+}
+
+$('studentCode').addEventListener('change',loadStudentClasses);
+$('studentCode').addEventListener('blur',loadStudentClasses);
+async function ensureStudentAuth(){
+ if(!auth.currentUser||!auth.currentUser.isAnonymous)await signInAnonymously(auth);
+}
+async function findExamByCode(code){
+ const snap=await getDocs(query(collection(db,'exams'),where('code','==',code),where('secure','==',true)));
+ return snap.empty?null:snap.docs[0];
+}
+async function loadStudentClasses(){
+ const code=$('studentCode').value.trim();
+ $('studentClass').innerHTML='<option value="">Memuat kelas...</option>';
+ if(!code){$('studentClass').innerHTML='<option value="">Isi kode ujian dulu</option>';return;}
+ try{
+  await ensureStudentAuth();const exam=await findExamByCode(code);
+  if(!exam){$('studentClass').innerHTML='<option value="">Kode ujian tidak ditemukan</option>';return;}
+  const classes=exam.data().classes||[];
+  $('studentClass').innerHTML=classes.length?'<option value="">Pilih kelas</option>'+classes.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join(''):'<option value="">Guru belum menambahkan kelas</option>';
+ }catch(e){$('studentClass').innerHTML='<option value="">Gagal memuat kelas</option>';$('studentMsg').textContent=e.message;}
+}
+$('startExamBtn').onclick=async()=>{
+ const name=$('studentName').value.trim(),code=$('studentCode').value.trim(),cls=$('studentClass').value;
+ if(!name||!code||!cls){$('studentMsg').textContent='Isi nama, kode ujian, dan pilih kelas.';return;}
+ try{
+  await ensureStudentAuth();const exam=await findExamByCode(code);
+  if(!exam){$('studentMsg').textContent='Kode ujian tidak ditemukan.';return;}
+  currentExam=exam;warnings=0;submitting=false;
+  const data=exam.data();$('takingTitle').textContent=data.title;$('warningText').textContent='Peringatan pindah tab: 0';
+  $('studentQuestions').innerHTML=(data.questions||[]).map((q,i)=>`<div class="q"><b>${i+1}. ${esc(q.question)}</b>${Object.entries(q.options||{}).map(([k,v])=>`<label><input style="width:auto" type="radio" name="q${i}" value="${k}"> ${k}. ${esc(v)}</label>`).join('')}</div>`).join('');
+  show('taking');
+  const end=Date.now()+Number(data.duration)*60000;clearInterval(timerInterval);
+  timerInterval=setInterval(()=>{const left=Math.max(0,end-Date.now());$('timer').textContent=Math.floor(left/60000)+' menit '+Math.floor(left%60000/1000)+' detik';if(left===0)submitExam(true);},1000);
+ }catch(e){$('studentMsg').textContent='Gagal memulai: '+e.message;}
+};
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden&&currentExam&&!$('taking').classList.contains('hidden')){
+  warnings++;$('warningText').textContent='Peringatan pindah tab: '+warnings;
+ }
+});
+async function submitExam(auto=false){
+ if(!currentExam||submitting)return;
+ if(!auto&&!confirm('Kumpulkan ujian sekarang?'))return;
+ submitting=true;clearInterval(timerInterval);
+ const examId=currentExam.id,questions=currentExam.data().questions||[];
+ const answers=questions.map((q,i)=>document.querySelector(`input[name="q${i}"]:checked`)?.value||'');
+ try{
+  await addDoc(collection(db,'results'),{
+   examId,name:$('studentName').value.trim(),class:$('studentClass').value,
+   answers,warnings,submittedAt:Date.now()
+  });
+  alert('Jawaban berhasil dikumpulkan.');currentExam=null;show('home');
+ }catch(e){submitting=false;alert('Gagal mengirim jawaban: '+e.message);}
+}
+$('submitExamBtn').onclick=()=>submitExam(false);
+onAuthStateChanged(auth,user=>{
+ if(user&&!user.isAnonymous){show('teacher');loadExams();}
+});
+</script>
+</body>
+</html>
