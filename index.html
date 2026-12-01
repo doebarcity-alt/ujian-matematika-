@@ -141,12 +141,22 @@ $('examList').addEventListener('click',async e=>{
 async function editExam(id){
  try{
   const [examSnap,keySnap]=await Promise.all([getDoc(doc(db,'exams',id)),getDoc(doc(db,'answerKeys',id))]);
-  if(!examSnap.exists()||!keySnap.exists())return alert('Data ujian atau kunci jawaban tidak ditemukan.');
-  const x=examSnap.data(),key=keySnap.data();
-  if(x.owner!==auth.currentUser.uid||key.owner!==auth.currentUser.uid)return alert('Akses ditolak.');
+  if(!examSnap.exists())return alert('Data ujian tidak ditemukan.');
+  const x=examSnap.data();
+  if(x.owner!==auth.currentUser.uid)return alert('Akses ditolak.');
+  // Migrasi: pakai answerKeys jika tersedia; jika belum, baca kunci format lama.
+  let answers=[];
+  if(keySnap.exists()){
+    const key=keySnap.data();
+    if(key.owner!==auth.currentUser.uid)return alert('Akses kunci jawaban ditolak.');
+    answers=key.answers||[];
+  }else{
+    answers=(x.questions||[]).map(q=>q.correct||'');
+  }
+  if((x.questions||[]).length && answers.length!==x.questions.length)return alert('Jumlah kunci jawaban tidak sesuai.');
   editId=id;$('examTitle').value=x.title||'';$('examCode').value=x.code||'';$('duration').value=x.duration||'';
   $('classList').value=(x.classes||[]).join(', ');
-  drafts=(x.questions||[]).map((q,i)=>({...q,correct:key.answers?.[i]||'A'}));
+  drafts=(x.questions||[]).map((q,i)=>({...q,correct:answers[i]||'A'}));
   renderDrafts();window.scrollTo(0,0);
  }catch(e){alert('Gagal membuka ujian: '+e.message);}
 }
