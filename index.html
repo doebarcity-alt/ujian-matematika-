@@ -165,25 +165,63 @@ async function deleteExam(id){
  try{await deleteDoc(doc(db,'exams',id));await deleteDoc(doc(db,'answerKeys',id));await loadExams();}
  catch(e){alert('Gagal menghapus: '+e.message);}
 }
+
 async function viewResults(id){
  try{
-  const keySnap=await getDoc(doc(db,'answerKeys',id));
-  if(!keySnap.exists()||keySnap.data().owner!==auth.currentUser.uid)return alert('Kunci jawaban tidak ditemukan atau akses ditolak.');
-  const keys=keySnap.data().answers||[];
-  const snap=await getDocs(query(collection(db,'results'),where('examId','==',id)));
-  $('results').innerHTML='';
-  if(snap.empty){$('results').textContent='Belum ada hasil.';return;}
-  snap.forEach(d=>{
-   const r=d.data(),answers=Array.isArray(r.answers)?r.answers:[],score=keys.reduce((n,k,i)=>n+(answers[i]===k?1:0),0);
-   const el=document.createElement('div');el.className='q';
-   el.textContent=`${r.name||'Tanpa nama'} (${r.class||'Kelas tidak dicatat'}) — Nilai ${score}/${keys.length} — ${r.warnings||0} peringatan`;
-   $('results').appendChild(el);
-  });
- }catch(e){$('results').textContent='Gagal memuat hasil: '+e.message;}
-}
+  const examSnap = await getDoc(doc(db,'exams',id));
+  if(!examSnap.exists()) return alert('Data ujian tidak ditemukan.');
 
-$('studentCode').addEventListener('change',loadStudentClasses);
-$('studentCode').addEventListener('blur',loadStudentClasses);
+  const exam = examSnap.data();
+  if(exam.owner !== auth.currentUser.uid)
+    return alert('Akses ujian ditolak.');
+
+  let keySnap = await getDoc(doc(db,'answerKeys',id));
+
+  // Jika kunci tidak ditemukan berdasarkan ID, cari berdasarkan examId
+  if(!keySnap.exists()){
+    const keyQuery = await getDocs(
+      query(collection(db,'answerKeys'),where('examId','==',id))
+    );
+    if(!keyQuery.empty) keySnap = keyQuery.docs[0];
+  }
+
+  if(!keySnap.exists())
+    return alert('Kunci jawaban belum ditemukan.');
+
+  const keyData = keySnap.data();
+  if(keyData.owner !== auth.currentUser.uid)
+    return alert('Pemilik kunci jawaban tidak cocok.');
+
+  const keys = keyData.answers || [];
+  const snap = await getDocs(
+    query(collection(db,'results'),where('examId','==',id))
+  );
+
+  $('results').innerHTML='';
+  if(snap.empty){
+    $('results').textContent='Belum ada hasil siswa.';
+    return;
+  }
+
+  snap.forEach(d=>{
+    const r=d.data();
+    const answers=Array.isArray(r.answers)?r.answers:[];
+    const score=keys.reduce(
+      (n,k,i)=>n+(answers[i]===k?1:0),0
+    );
+    const nilai=keys.length?Math.round(score/keys.length*100):0;
+
+    const el=document.createElement('div');
+    el.className='q';
+    el.textContent=
+      `${r.name||'Tanpa nama'} (${r.class||'Kelas tidak dicatat'}) — Nilai ${nilai} — ${score}/${keys.length} benar — ${r.warnings||0} peringatan`;
+    $('results').appendChild(el);
+  });
+ }catch(e){
+  alert('Gagal memuat hasil: '+e.message);
+ }
+}
+ 
 async function ensureStudentAuth(){
  if(!auth.currentUser||!auth.currentUser.isAnonymous)await signInAnonymously(auth);
 }
